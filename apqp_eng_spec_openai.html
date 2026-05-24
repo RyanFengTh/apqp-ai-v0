@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APQP Engineering Spec Analyzer — TMIC · OpenAI GPT-4o</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Sarabun:wght@300;400;500;600&family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg-deep:    #080c14;
+    --bg-panel:   #0d1220;
+    --bg-card:    #111827;
+    --bg-glass:   rgba(17,24,39,0.85);
+    --border:     rgba(56,189,248,0.15);
+    --border-hot: rgba(56,189,248,0.45);
+    --accent:     #38bdf8;
+    --accent2:    #f59e0b;
+    --accent3:    #10b981;
+    --danger:     #ef4444;
+    --warn:       #f59e0b;
+    --text-pri:   #e2e8f0;
+    --text-sec:   #94a3b8;
+    --text-dim:   #475569;
+    --pe-color:   #38bdf8;
+    --qc-color:   #10b981;
+    --prod-color: #f59e0b;
+    --qa-color:   #a78bfa;
+    --grid-line:  rgba(56,189,248,0.04);
+  }
+
+  * { margin:0; padding:0; box-sizing:border-box; }
+
+  body {
+    background: var(--bg-deep);
+    color: var(--text-pri);
+    font-family: 'Sarabun', sans-serif;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grid background */
+  body::before {
+    content:'';
+    position:fixed; inset:0; z-index:0;
+    background-image:
+      linear-gradient(var(--grid-line) 1px, transparent 1px),
+      linear-gradient(90deg, var(--grid-line) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events:none;
+  }
+
+  /* Top glow */
+  body::after {
+    content:'';
+    position:fixed; top:0; left:50%; transform:translateX(-50%);
+    width:800px; height:2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+    z-index:1;
+  }
+
+  /* ── HEADER ── */
+  header {
+    position:relative; z-index:10;
+    background: linear-gradient(180deg, rgba(8,12,20,0.98) 0%, rgba(13,18,32,0.92) 100%);
+    border-bottom: 1px solid var(--border-hot);
+    padding: 0 32px;
+    display:flex; align-items:center; justify-content:space-between;
+    height: 64px;
+  }
+  .logo-area { display:flex; align-items:center; gap:14px; }
+  .logo-img {
+    height:42px; width:auto;
+    object-fit:contain;
+    filter: drop-shadow(0 0 6px rgba(56,189,248,0.3));
+  }
+  .logo-text { font-family:'Rajdhani',sans-serif; font-size:18px; font-weight:700; letter-spacing:2px; }
+  .logo-sub { font-size:10px; color:var(--text-sec); letter-spacing:3px; text-transform:uppercase; }
+  .header-right { display:flex; align-items:center; gap:16px; }
+  .status-dot {
+    width:8px; height:8px; border-radius:50%;
+    background:var(--accent3);
+    box-shadow: 0 0 8px var(--accent3);
+    animation: pulse-dot 2s infinite;
+  }
+  @keyframes pulse-dot { 0%,100%{opacity:1;} 50%{opacity:0.4;} }
+  .header-label { font-size:11px; color:var(--text-sec); letter-spacing:1px; }
+  .api-key-wrap { display:flex; align-items:center; gap:8px; }
+  .api-input {
+    background: rgba(56,189,248,0.06);
+    border: 1px solid var(--border);
+    border-radius:6px;
+    padding: 6px 12px;
+    color: var(--text-sec);
+    font-family:'Share Tech Mono',monospace;
+    font-size:12px;
+    width:260px;
+    transition: border-color 0.2s;
+  }
+  .api-input:focus { outline:none; border-color:var(--accent); color:var(--text-pri); }
+
+  /* ── MAIN LAYOUT ── */
+  .app {
+    position:relative; z-index:5;
+    max-width:1600px; margin:0 auto;
+    padding:24px 32px;
+    display:grid;
+    grid-template-columns: 380px 1fr;
+    grid-template-rows: auto 1fr;
+    gap:20px;
+  }
+
+  /* ── FLOW SIDEBAR ── */
+  .flow-panel {
+    grid-column:1; grid-row:1/3;
+    display:flex; flex-direction:column; gap:16px;
+  }
+
+  .panel {
+    background: var(--bg-panel);
+    border: 1px solid var(--border);
+    border-radius:12px;
+    overflow:hidden;
+    transition: border-color 0.3s;
+  }
+  .panel:hover { border-color:var(--border-hot); }
+
+  .panel-header {
+    padding:12px 16px;
+    background: rgba(56,189,248,0.05);
+    border-bottom:1px solid var(--border);
+    display:flex; align-items:center; gap:10px;
+  }
+  .panel-icon { font-size:16px; }
+  .panel-title { font-family:'Rajdhani',sans-serif; font-weight:600; font-size:14px; letter-spacing:1px; color:var(--accent); }
+  .panel-body { padding:16px; }
+
+  /* Upload zone */
+  .upload-zone {
+    border: 2px dashed rgba(56,189,248,0.3);
+    border-radius:10px;
+    padding:28px 16px;
+    text-align:center;
+    cursor:pointer;
+    transition:all 0.3s;
+    background: rgba(56,189,248,0.02);
+    position:relative;
+  }
+  .upload-zone:hover, .upload-zone.drag-over {
+    border-color: var(--accent);
+    background: rgba(56,189,248,0.07);
+  }
+  .upload-zone input { position:absolute; inset:0; opacity:0; cursor:pointer; }
+  .upload-icon { font-size:32px; margin-bottom:8px; }
+  .upload-text { font-size:13px; color:var(--text-sec); }
+  .upload-hint { font-size:11px; color:var(--text-dim); margin-top:4px; }
+  .upload-preview {
+    margin-top:12px;
+    border-radius:8px; overflow:hidden;
+    border:1px solid var(--border);
+    display:none;
+  }
+  .upload-preview img { width:100%; display:block; }
+  .upload-filename {
+    margin-top:8px;
+    font-family:'Share Tech Mono',monospace;
+    font-size:11px; color:var(--accent3);
+    display:none;
+  }
+
+  /* APQP Flow */
+  .flow-steps { display:flex; flex-direction:column; gap:0; }
+  .flow-step {
+    display:flex; align-items:flex-start; gap:12px;
+    padding:10px 0;
+    position:relative;
+    cursor:pointer;
+  }
+  .flow-step:not(:last-child)::after {
+    content:'';
+    position:absolute; left:15px; top:38px;
+    width:2px; height:calc(100% - 18px);
+    background: linear-gradient(180deg, var(--border-hot), var(--border));
+  }
+  .step-badge {
+    width:30px; height:30px; border-radius:50%; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-family:'Rajdhani',sans-serif; font-weight:700; font-size:12px;
+    border:2px solid; position:relative; z-index:1;
+    transition: all 0.3s;
+  }
+  .step-badge.pe  { border-color:var(--pe-color);   color:var(--pe-color);   background:rgba(56,189,248,0.1); }
+  .step-badge.qc  { border-color:var(--qc-color);   color:var(--qc-color);   background:rgba(16,185,129,0.1); }
+  .step-badge.prd { border-color:var(--prod-color); color:var(--prod-color); background:rgba(245,158,11,0.1); }
+  .step-badge.qa  { border-color:var(--qa-color);   color:var(--qa-color);   background:rgba(167,139,250,0.1); }
+  .step-badge.out { border-color:var(--accent3);    color:var(--accent3);    background:rgba(16,185,129,0.1); }
+  .step-badge.active { transform:scale(1.2); box-shadow:0 0 12px currentColor; }
+  .step-info { flex:1; padding-top:4px; }
+  .step-name { font-size:13px; font-weight:600; }
+  .step-name.pe  { color:var(--pe-color); }
+  .step-name.qc  { color:var(--qc-color); }
+  .step-name.prd { color:var(--prod-color); }
+  .step-name.qa  { color:var(--qa-color); }
+  .step-name.out { color:var(--accent3); }
+  .step-desc { font-size:11px; color:var(--text-dim); margin-top:2px; }
+  .step-status {
+    font-size:10px; letter-spacing:1px;
+    padding:2px 8px; border-radius:20px;
+    background:rgba(71,85,105,0.3);
+    color:var(--text-dim);
+    margin-top:4px; display:inline-block;
+    transition:all 0.3s;
+  }
+  .step-status.running { background:rgba(245,158,11,0.2); color:var(--warn); animation:blink 1s infinite; }
+  .step-status.done { background:rgba(16,185,129,0.2); color:var(--accent3); }
+  @keyframes blink { 0%,100%{opacity:1;} 50%{opacity:0.5;} }
+
+  /* RUN BUTTON */
+  .run-btn {
+    width:100%;
+    padding:14px;
+    background: linear-gradient(135deg, #0369a1, #0ea5e9);
+    border:none; border-radius:10px;
+    color:#fff; font-family:'Rajdhani',sans-serif;
+    font-weight:700; font-size:16px; letter-spacing:2px;
+    cursor:pointer;
+    transition:all 0.3s;
+    position:relative; overflow:hidden;
+  }
+  .run-btn::before {
+    content:'';
+    position:absolute; top:0; left:-100%; width:100%; height:100%;
+    background:linear-gradient(90deg,transparent,rgba(255,255,255,0.1),transparent);
+    transition:left 0.5s;
+  }
+  .run-btn:hover::before { left:100%; }
+  .run-btn:hover { transform:translateY(-1px); box-shadow:0 8px 24px rgba(14,165,233,0.4); }
+  .run-btn:disabled { background:#1e293b; color:var(--text-dim); cursor:not-allowed; transform:none; box-shadow:none; }
+
+  /* ── RIGHT SIDE ── */
+  .right-col { grid-column:2; display:flex; flex-direction:column; gap:16px; }
+
+  /* Agent Discussion */
+  .discussion-panel { flex:1; min-height:460px; }
+  .discussion-feed {
+    height:400px;
+    overflow-y:auto;
+    padding:12px;
+    display:flex; flex-direction:column; gap:12px;
+    scroll-behavior:smooth;
+  }
+  .discussion-feed::-webkit-scrollbar { width:4px; }
+  .discussion-feed::-webkit-scrollbar-track { background:transparent; }
+  .discussion-feed::-webkit-scrollbar-thumb { background:var(--border-hot); border-radius:2px; }
+
+  /* Message bubbles */
+  .msg {
+    display:flex; gap:10px; align-items:flex-start;
+    animation: fadeInUp 0.4s ease;
+  }
+  @keyframes fadeInUp {
+    from { opacity:0; transform:translateY(12px); }
+    to   { opacity:1; transform:translateY(0); }
+  }
+  .msg-avatar {
+    width:34px; height:34px; border-radius:8px; flex-shrink:0;
+    display:flex; align-items:center; justify-content:center;
+    font-size:14px; font-weight:700; font-family:'Rajdhani',sans-serif;
+    border:1px solid;
+  }
+  .msg-avatar.pe  { background:rgba(56,189,248,0.15);  border-color:var(--pe-color);   color:var(--pe-color); }
+  .msg-avatar.qc  { background:rgba(16,185,129,0.15);  border-color:var(--qc-color);   color:var(--qc-color); }
+  .msg-avatar.prd { background:rgba(245,158,11,0.15);  border-color:var(--prod-color); color:var(--prod-color); }
+  .msg-avatar.qa  { background:rgba(167,139,250,0.15); border-color:var(--qa-color);   color:var(--qa-color); }
+  .msg-avatar.sys { background:rgba(71,85,105,0.3);    border-color:var(--border);     color:var(--text-sec); }
+  .msg-body { flex:1; }
+  .msg-header { display:flex; align-items:center; gap:8px; margin-bottom:4px; }
+  .msg-name { font-size:12px; font-weight:600; }
+  .msg-name.pe  { color:var(--pe-color); }
+  .msg-name.qc  { color:var(--qc-color); }
+  .msg-name.prd { color:var(--prod-color); }
+  .msg-name.qa  { color:var(--qa-color); }
+  .msg-name.sys { color:var(--text-sec); }
+  .msg-role { font-size:10px; color:var(--text-dim); background:rgba(71,85,105,0.3); padding:1px 6px; border-radius:3px; }
+  .msg-time { font-size:10px; color:var(--text-dim); margin-left:auto; font-family:'Share Tech Mono',monospace; }
+  .msg-content {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius:0 8px 8px 8px;
+    padding:10px 14px;
+    font-size:13px; line-height:1.7;
+    color:var(--text-pri);
+  }
+  .msg-content.pe  { border-left:2px solid var(--pe-color); }
+  .msg-content.qc  { border-left:2px solid var(--qc-color); }
+  .msg-content.prd { border-left:2px solid var(--prod-color); }
+  .msg-content.qa  { border-left:2px solid var(--qa-color); }
+  .msg-content strong { color:var(--accent); }
+  .msg-content .badge-cc {
+    display:inline-block; background:rgba(239,68,68,0.2);
+    color:#ef4444; border:1px solid rgba(239,68,68,0.4);
+    font-size:10px; padding:1px 6px; border-radius:3px; margin:0 2px;
+    font-family:'Share Tech Mono',monospace;
+  }
+  .msg-content .badge-sc {
+    display:inline-block; background:rgba(245,158,11,0.2);
+    color:#f59e0b; border:1px solid rgba(245,158,11,0.4);
+    font-size:10px; padding:1px 6px; border-radius:3px; margin:0 2px;
+    font-family:'Share Tech Mono',monospace;
+  }
+  .msg-content .badge-ok {
+    display:inline-block; background:rgba(16,185,129,0.2);
+    color:#10b981; border:1px solid rgba(16,185,129,0.4);
+    font-size:10px; padding:1px 6px; border-radius:3px; margin:0 2px;
+  }
+  .msg-content .badge-warn {
+    display:inline-block; background:rgba(239,68,68,0.2);
+    color:#ef4444; border:1px solid rgba(239,68,68,0.4);
+    font-size:10px; padding:1px 6px; border-radius:3px; margin:0 2px;
+  }
+  .debate-flag {
+    display:inline-flex; align-items:center; gap:4px;
+    background:rgba(239,68,68,0.1); border:1px solid rgba(239,68,68,0.3);
+    border-radius:4px; padding:2px 8px; margin-top:6px;
+    font-size:11px; color:#fca5a5;
+  }
+
+  /* Typing indicator */
+  .typing-msg .msg-content {
+    padding:12px 16px;
+  }
+  .typing-dots { display:flex; gap:4px; align-items:center; }
+  .typing-dots span {
+    width:6px; height:6px; border-radius:50%;
+    background:var(--text-dim);
+    animation:typing 1.2s infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay:0.2s; }
+  .typing-dots span:nth-child(3) { animation-delay:0.4s; }
+  @keyframes typing { 0%,80%,100%{transform:scale(0.8);opacity:0.4;} 40%{transform:scale(1);opacity:1;} }
+
+  /* ── ENG SPEC TABLE ── */
+  .spec-panel { }
+  .spec-table-wrap { overflow-x:auto; padding:0 4px 4px; }
+  table {
+    width:100%; border-collapse:collapse;
+    font-size:12px;
+  }
+  thead tr {
+    background: linear-gradient(90deg, rgba(56,189,248,0.12), rgba(56,189,248,0.04));
+  }
+  th {
+    padding:10px 12px; text-align:left;
+    font-family:'Rajdhani',sans-serif; font-weight:600;
+    letter-spacing:1px; font-size:11px; text-transform:uppercase;
+    color:var(--accent); border-bottom:1px solid var(--border-hot);
+    white-space:nowrap;
+  }
+  td {
+    padding:9px 12px;
+    border-bottom:1px solid rgba(56,189,248,0.05);
+    color:var(--text-pri);
+    vertical-align:middle;
+  }
+  tr:hover td { background:rgba(56,189,248,0.03); }
+  .tag-cc {
+    display:inline-block; background:rgba(239,68,68,0.15);
+    color:#f87171; border:1px solid rgba(239,68,68,0.35);
+    font-size:10px; padding:2px 8px; border-radius:20px;
+    font-family:'Share Tech Mono',monospace; font-weight:600;
+  }
+  .tag-sc {
+    display:inline-block; background:rgba(245,158,11,0.15);
+    color:#fbbf24; border:1px solid rgba(245,158,11,0.35);
+    font-size:10px; padding:2px 8px; border-radius:20px;
+    font-family:'Share Tech Mono',monospace; font-weight:600;
+  }
+  .tag-gen {
+    display:inline-block; background:rgba(71,85,105,0.3);
+    color:var(--text-dim); border:1px solid rgba(71,85,105,0.4);
+    font-size:10px; padding:2px 8px; border-radius:20px;
+    font-family:'Share Tech Mono',monospace;
+  }
+  .row-num { color:var(--text-dim); font-family:'Share Tech Mono',monospace; }
+  .empty-state {
+    padding:40px; text-align:center; color:var(--text-dim);
+    font-size:13px;
+  }
+  .empty-icon { font-size:28px; margin-bottom:8px; }
+
+  /* ── EXPORT BAR ── */
+  .export-bar {
+    display:flex; align-items:center; justify-content:space-between;
+    padding:12px 16px;
+    background:rgba(56,189,248,0.04);
+    border-top:1px solid var(--border);
+  }
+  .export-info { font-size:12px; color:var(--text-sec); }
+  .export-info span { color:var(--accent); font-weight:600; }
+  .export-btns { display:flex; gap:8px; }
+  .btn-export {
+    padding:7px 16px;
+    border-radius:6px; border:1px solid;
+    font-size:12px; font-family:'Rajdhani',sans-serif;
+    font-weight:600; letter-spacing:1px; cursor:pointer;
+    transition:all 0.2s;
+  }
+  .btn-csv  { border-color:var(--accent3); color:var(--accent3); background:rgba(16,185,129,0.08); }
+  .btn-csv:hover  { background:rgba(16,185,129,0.2); }
+  .btn-json { border-color:var(--accent);  color:var(--accent);  background:rgba(56,189,248,0.08); }
+  .btn-json:hover { background:rgba(56,189,248,0.2); }
+
+  /* ── PROGRESS BAR ── */
+  .progress-wrap { padding:0 16px 12px; display:none; }
+  .progress-label { font-size:11px; color:var(--text-sec); margin-bottom:4px; display:flex; justify-content:space-between; }
+  .progress-bar {
+    height:3px; background:rgba(56,189,248,0.1); border-radius:2px; overflow:hidden;
+  }
+  .progress-fill {
+    height:100%; background:linear-gradient(90deg, var(--accent), var(--accent3));
+    border-radius:2px; transition:width 0.5s ease;
+    box-shadow:0 0 6px var(--accent);
+  }
+
+  /* Scrollbar global */
+  ::-webkit-scrollbar { width:4px; height:4px; }
+  ::-webkit-scrollbar-track { background:transparent; }
+  ::-webkit-scrollbar-thumb { background:rgba(56,189,248,0.2); border-radius:2px; }
+
+  /* Reply bubble */
+  .msg-reply { margin-left:20px; opacity:0.92; }
+  .msg-reply .msg-content { font-size:12px !important; }
+  .msg-reply::before {
+    content:'↩';
+    color:var(--text-dim);
+    font-size:12px;
+    position:absolute;
+    left:-16px;
+  }
+  .msg-reply { position:relative; }
+
+  /* Name input per role */
+  .name-input {
+    width:100%; margin:4px 0 2px;
+    background: rgba(56,189,248,0.05);
+    border: 1px solid rgba(56,189,248,0.2);
+    border-radius:5px;
+    padding: 4px 9px;
+    color: var(--text-pri);
+    font-family:'Sarabun',sans-serif;
+    font-size:12px;
+    transition: border-color 0.2s, background 0.2s;
+  }
+  .name-input:focus {
+    outline:none;
+    border-color: var(--accent);
+    background: rgba(56,189,248,0.09);
+  }
+  .name-input::placeholder { color:var(--text-dim); font-size:11px; }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<header>
+  <div class="logo-area">
+    <img src="TMIC-Logo.png" alt="TMIC Logo" class="logo-img"
+         onerror="this.style.display='none'; document.getElementById('logo-fallback').style.display='flex'">
+    <div id="logo-fallback" style="display:none; width:38px; height:38px;
+      background:linear-gradient(135deg,#0369a1,#0ea5e9);
+      clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+      align-items:center; justify-content:center;
+      font-family:'Rajdhani',sans-serif; font-weight:700; font-size:14px; color:#fff;">TM</div>
+    <div>
+      <div class="logo-text">APQP ANALYZER</div>
+      <div class="logo-sub">Trade Master International · Powered by OpenAI GPT-4o</div>
+    </div>
+  </div>
+  <div class="header-right">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="header-label" id="statusLabel">READY</span>
+  </div>
+  <!-- API Key hidden — hardcoded in JS -->
+  <input type="hidden" id="apiKey" value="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">
+</header>
+
+<!-- MAIN APP -->
+<div class="app">
+
+  <!-- ══ LEFT: FLOW SIDEBAR ══ -->
+  <div class="flow-panel">
+
+    <!-- Upload Drawing -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">📐</span>
+        <span class="panel-title">CUSTOMER DRAWING INPUT</span>
+      </div>
+      <div class="panel-body">
+        <div class="upload-zone" id="uploadZone">
+          <input type="file" id="drawingInput" accept="image/*">
+          <div class="upload-icon">🖼️</div>
+          <div class="upload-text">Drop Drawing here or click to browse</div>
+          <div class="upload-hint">PNG · JPG · WEBP · Max 10MB</div>
+        </div>
+        <div class="upload-preview" id="uploadPreview">
+          <img id="previewImg" src="" alt="Drawing Preview">
+        </div>
+        <div class="upload-filename" id="uploadFilename"></div>
+      </div>
+    </div>
+
+    <!-- APQP Flow -->
+    <div class="panel">
+      <div class="panel-header">
+        <span class="panel-icon">⚙️</span>
+        <span class="panel-title">APQP REVIEW FLOW</span>
+      </div>
+      <div class="panel-body">
+        <div class="flow-steps">
+          <div class="flow-step">
+            <div class="step-badge pe" id="badge-pe">PE</div>
+            <div class="step-info">
+              <div class="step-name pe">Product Engineer</div>
+              <input class="name-input" id="name-pe" type="text" placeholder="ชื่อ เช่น บอล, พี่เอก..." maxlength="20">
+              <div class="step-desc">วิเคราะห์ Drawing · BOM · GD&T · Material</div>
+              <div class="step-status" id="status-pe">WAITING</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="step-badge qc" id="badge-qc">QC</div>
+            <div class="step-info">
+              <div class="step-name qc">QC Engineer</div>
+              <input class="name-input" id="name-qc" type="text" placeholder="ชื่อ เช่น นัท, พี่สมชาย..." maxlength="20">
+              <div class="step-desc">CTQ · Inspection Method · Risk Assessment</div>
+              <div class="step-status" id="status-qc">WAITING</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="step-badge prd" id="badge-prd">PR</div>
+            <div class="step-info">
+              <div class="step-name prd">Production Engineer</div>
+              <input class="name-input" id="name-prd" type="text" placeholder="ชื่อ เช่น วิชัย, พี่เบิร์ด..." maxlength="20">
+              <div class="step-desc">Manufacturability · Process · Feasibility</div>
+              <div class="step-status" id="status-prd">WAITING</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="step-badge qa" id="badge-qa">QA</div>
+            <div class="step-info">
+              <div class="step-name qa">QA Manager</div>
+              <input class="name-input" id="name-qa" type="text" placeholder="ชื่อ เช่น สมชาย, พี่ตุ้ย..." maxlength="20">
+              <div class="step-desc">Risk Summary · Final Review · Release</div>
+              <div class="step-status" id="status-qa">WAITING</div>
+            </div>
+          </div>
+          <div class="flow-step">
+            <div class="step-badge out" id="badge-out">📄</div>
+            <div class="step-info">
+              <div class="step-name out">Engineering Spec Release</div>
+              <div class="step-desc">สร้าง Spec Table พร้อม Export</div>
+              <div class="step-status" id="status-out">WAITING</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Run Button -->
+    <button class="run-btn" id="runBtn" onclick="startAnalysis()">
+      ▶ START APQP ANALYSIS
+    </button>
+
+  </div><!-- end flow-panel -->
+
+  <!-- ══ RIGHT: MAIN CONTENT ══ -->
+  <div class="right-col">
+
+    <!-- Agent Discussion -->
+    <div class="panel discussion-panel">
+      <div class="panel-header">
+        <span class="panel-icon">💬</span>
+        <span class="panel-title">AGENT DISCUSSION — LIVE REVIEW</span>
+      </div>
+      <div class="progress-wrap" id="progressWrap">
+        <div class="progress-label">
+          <span id="progressText">กำลังวิเคราะห์...</span>
+          <span id="progressPct">0%</span>
+        </div>
+        <div class="progress-bar"><div class="progress-fill" id="progressFill" style="width:0%"></div></div>
+      </div>
+      <div class="discussion-feed" id="discussionFeed">
+        <div class="msg">
+          <div class="msg-avatar sys">🏭</div>
+          <div class="msg-body">
+            <div class="msg-header">
+              <span class="msg-name sys">SYSTEM</span>
+              <span class="msg-role">APQP Platform</span>
+              <span class="msg-time">--:--</span>
+            </div>
+            <div class="msg-content">
+              ยินดีต้อนรับสู่ <strong>APQP Engineering Spec Analyzer</strong><br>
+              อัปโหลด Customer Drawing และใส่ API Key จากนั้นกด <strong>START ANALYSIS</strong><br>
+              ทีม AI Agents จะร่วมกันวิเคราะห์และ debate เพื่อสร้าง Engineering Specification อัตโนมัติ
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Engineering Spec Table -->
+    <div class="panel spec-panel">
+      <div class="panel-header">
+        <span class="panel-icon">📋</span>
+        <span class="panel-title">ENGINEERING SPECIFICATION — OUTPUT TABLE</span>
+      </div>
+      <div class="spec-table-wrap">
+        <table id="specTable">
+          <thead>
+            <tr>
+              <th>No.</th>
+              <th>Description / Feature</th>
+              <th>Specification / Tolerance</th>
+              <th>Class</th>
+              <th>Inspection Method</th>
+              <th>Process Risk</th>
+              <th>Agent Consensus</th>
+            </tr>
+          </thead>
+          <tbody id="specBody">
+            <tr>
+              <td colspan="7">
+                <div class="empty-state">
+                  <div class="empty-icon">📐</div>
+                  Engineering Specification จะปรากฏที่นี่หลังจาก Analysis เสร็จสิ้น
+                </div>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="export-bar">
+        <div class="export-info">
+          รายการทั้งหมด: <span id="totalRows">0</span> items ·
+          CC: <span id="ccCount">0</span> · SC: <span id="scCount">0</span>
+        </div>
+        <div class="export-btns">
+          <button class="btn-export btn-csv" onclick="exportCSV()">⬇ CSV</button>
+          <button class="btn-export btn-json" onclick="exportJSON()">⬇ JSON</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- end right-col -->
+</div><!-- end app -->
+
+<script>
+// ════════════════════════════════════════════
+// STATE
+// ════════════════════════════════════════════
+let imageBase64 = null;
+let imageMediaType = 'image/jpeg';
+let specData = [];
+let isRunning = false;
+
+// ════════════════════════════════════════════
+// UPLOAD HANDLER
+// ════════════════════════════════════════════
+const drawingInput = document.getElementById('drawingInput');
+const uploadZone   = document.getElementById('uploadZone');
+
+uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('drag-over'); });
+uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('drag-over'));
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault(); uploadZone.classList.remove('drag-over');
+  const file = e.dataTransfer.files[0];
+  if (file) handleFile(file);
+});
+
+drawingInput.addEventListener('change', e => {
+  if (e.target.files[0]) handleFile(e.target.files[0]);
+});
+
+function handleFile(file) {
+  if (!file.type.startsWith('image/')) { alert('กรุณาอัปโหลดไฟล์รูปภาพเท่านั้น'); return; }
+  imageMediaType = file.type;
+  const reader = new FileReader();
+  reader.onload = ev => {
+    imageBase64 = ev.target.result.split(',')[1];
+    document.getElementById('previewImg').src = ev.target.result;
+    document.getElementById('uploadPreview').style.display = 'block';
+    document.getElementById('uploadFilename').style.display = 'block';
+    document.getElementById('uploadFilename').textContent = '✅ ' + file.name;
+    addSystemMsg(`โหลด Drawing สำเร็จ: ${file.name} (${(file.size/1024).toFixed(1)} KB)`);
+  };
+  reader.readAsDataURL(file);
+}
+
+// ════════════════════════════════════════════
+// HELPERS
+// ════════════════════════════════════════════
+function getTime() {
+  return new Date().toLocaleTimeString('th-TH',{hour:'2-digit',minute:'2-digit',second:'2-digit'});
+}
+
+function setStatus(id, state) {
+  const el = document.getElementById('status-' + id);
+  const badge = document.getElementById('badge-' + id);
+  el.className = 'step-status ' + state;
+  el.textContent = state === 'running' ? '⚡ RUNNING' : state === 'done' ? '✅ DONE' : 'WAITING';
+  if (badge) badge.classList.toggle('active', state === 'running');
+}
+
+function setProgress(pct, text) {
+  document.getElementById('progressFill').style.width = pct + '%';
+  document.getElementById('progressPct').textContent = pct + '%';
+  document.getElementById('progressText').textContent = text;
+}
+
+function addSystemMsg(text) {
+  const feed = document.getElementById('discussionFeed');
+  feed.innerHTML += `
+    <div class="msg">
+      <div class="msg-avatar sys">⚙️</div>
+      <div class="msg-body">
+        <div class="msg-header">
+          <span class="msg-name sys">SYSTEM</span>
+          <span class="msg-time">${getTime()}</span>
+        </div>
+        <div class="msg-content">${text}</div>
+      </div>
+    </div>`;
+  feed.scrollTop = feed.scrollHeight;
+}
+
+// ── Typewriter: แสดงทีละบรรทัด 0.3s ──
+async function typewriterMsg(role, name, roleLabel, content, cssClass) {
+  const feed = document.getElementById('discussionFeed');
+  const msgId = 'msg-' + Date.now() + Math.random().toString(36).slice(2);
+
+  feed.innerHTML += `
+    <div class="msg" id="${msgId}">
+      <div class="msg-avatar ${cssClass}">${role}</div>
+      <div class="msg-body">
+        <div class="msg-header">
+          <span class="msg-name ${cssClass}">${name}</span>
+          <span class="msg-role">${roleLabel}</span>
+          <span class="msg-time">${getTime()}</span>
+        </div>
+        <div class="msg-content ${cssClass}" id="content-${msgId}"></div>
+      </div>
+    </div>`;
+  feed.scrollTop = feed.scrollHeight;
+
+  const contentEl = document.getElementById('content-${msgId}');
+  // split by newline, render ทีละบรรทัด
+  const lines = content.split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const formatted = formatContent(lines[i]);
+    if (formatted.trim() === '' && i !== lines.length - 1) {
+      document.getElementById('content-' + msgId).innerHTML += '<br>';
+    } else {
+      document.getElementById('content-' + msgId).innerHTML += formatted + (i < lines.length - 1 ? '<br>' : '');
+    }
+    feed.scrollTop = feed.scrollHeight;
+    await sleep(300);
+  }
+  return msgId;
+}
+
+// ── Quick reply bubble (สั้น ไม่ typewriter) ──
+function addQuickReply(role, name, roleLabel, text, cssClass) {
+  const feed = document.getElementById('discussionFeed');
+  feed.innerHTML += `
+    <div class="msg msg-reply">
+      <div class="msg-avatar ${cssClass}" style="width:26px;height:26px;font-size:11px">${role}</div>
+      <div class="msg-body">
+        <div class="msg-header">
+          <span class="msg-name ${cssClass}" style="font-size:11px">${name}</span>
+          <span class="msg-role">↩ Reply</span>
+          <span class="msg-time">${getTime()}</span>
+        </div>
+        <div class="msg-content ${cssClass}" style="font-size:12px;padding:7px 12px">${formatContent(text)}</div>
+      </div>
+    </div>`;
+  feed.scrollTop = feed.scrollHeight;
+}
+
+function addTyping(cssClass, role) {
+  const feed = document.getElementById('discussionFeed');
+  const id = 'typing-' + Date.now();
+  feed.innerHTML += `
+    <div class="msg typing-msg" id="${id}">
+      <div class="msg-avatar ${cssClass}">${role}</div>
+      <div class="msg-body">
+        <div class="msg-content">
+          <div class="typing-dots"><span></span><span></span><span></span></div>
+        </div>
+      </div>
+    </div>`;
+  feed.scrollTop = feed.scrollHeight;
+  return id;
+}
+
+function removeTyping(id) {
+  const el = document.getElementById(id);
+  if (el) el.remove();
+}
+
+function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
+
+function formatContent(text) {
+  return text
+    .replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[CC\]/g, '<span class="badge-cc">CC</span>')
+    .replace(/\[SC\]/g, '<span class="badge-sc">SC</span>')
+    .replace(/\[OK\]/g, '<span class="badge-ok">✓ OK</span>')
+    .replace(/\[RISK\]/g, '<span class="badge-warn">⚠ RISK</span>')
+    .replace(/\[DEBATE\](.*)/g, '<div class="debate-flag">⚡ DEBATE: $1</div>');
+}
+
+// ── ตรวจว่า QC มีคำถามถึง PE ไหม แล้วให้ PE ตอบ ──
+async function handleQCDebate(qcText, peAnalysis, N) {
+  const hasQuestion = /\[DEBATE\]|ขอถาม|อยากทราบ|งง|ไม่แน่ใจ|หมายความว่า|ทำไม|เพราะ.*อะไร|\?/.test(qcText);
+  if (!hasQuestion) return null;
+
+  const lines = qcText.split('\n');
+  const questionLines = lines.filter(l =>
+    /\[DEBATE\]|ขอถาม|อยากทราบ|งง|ไม่แน่ใจ|\?/.test(l)
+  ).slice(0, 2).join('\n');
+  if (!questionLines.trim()) return null;
+
+  await sleep(600);
+  const typQ = addTyping('qc', N.qc.slice(0,3));
+  await sleep(1200);
+  removeTyping(typQ);
+  addQuickReply(N.qc.slice(0,3), N.qc, `ถาม ${N.pe}`,
+    questionLines.replace(/\[DEBATE\]/g,'').trim(), 'qc');
+
+  await sleep(500);
+  const typP = addTyping('pe', N.pe.slice(0,3));
+  const peReply = await callClaude(
+    `คุณคือ ${N.pe} (Product Engineer) กำลังตอบเพื่อนในที่ประชุม
+ตอบสั้น กระชับ 2-3 ประโยค ภาษาโรงงานสบายๆ เช่น "อ๋อ อันนั้นมันเพราะ..." หรือ "ใช่เลย ${N.qc} เข้าใจถูกต้อง"`,
+    `${N.qc} ถามว่า: "${questionLines.replace(/\[DEBATE\]/g,'').trim()}"
+Drawing context: ${peAnalysis.slice(0,400)}
+ตอบสั้นๆ แบบเพื่อนคุยกันในโรงงาน`,
+    false, 400
+  );
+  removeTyping(typP);
+  addQuickReply(N.pe.slice(0,3), N.pe, `ตอบ ${N.qc}`, peReply, 'pe');
+  return peReply;
+}
+
+// ── ตรวจว่า PROD มีคำถามถึง QC/PE ไหม ──
+async function handleProdDebate(prodText, peAnalysis, qcAnalysis, N) {
+  const hasQuestion = /\[DEBATE\]|ขอถาม|งง|ไม่แน่ใจ|ทำได้จริงไหม|เป็นไปได้ไหม|\?/.test(prodText);
+  if (!hasQuestion) return;
+
+  const lines = prodText.split('\n');
+  const questionLines = lines.filter(l =>
+    /\[DEBATE\]|งง|ไม่แน่ใจ|ทำได้จริง|\?/.test(l)
+  ).slice(0, 2).join('\n');
+  if (!questionLines.trim()) return;
+
+  await sleep(600);
+  const typP = addTyping('prd', N.prd.slice(0,3));
+  await sleep(1000);
+  removeTyping(typP);
+  addQuickReply(N.prd.slice(0,3), N.prd, `ถาม ${N.qc}`,
+    questionLines.replace(/\[DEBATE\]/g,'').trim(), 'prd');
+
+  await sleep(500);
+  const typQ = addTyping('qc', N.qc.slice(0,3));
+  const qcReply = await callClaude(
+    `คุณคือ ${N.qc} (QC Engineer) กำลังตอบเพื่อนในที่ประชุม
+ตอบสั้น 2-3 ประโยค ภาษาโรงงานสบายๆ เช่น "เฮ้ ${N.prd} อันนั้นผมว่า..." หรือ "จริงๆ ก็ต้องระวัง..."`,
+    `${N.prd} ถามว่า: "${questionLines.replace(/\[DEBATE\]/g,'').trim()}"
+QC context: ${qcAnalysis.slice(0,300)}
+ตอบสั้นๆ แบบเพื่อนคุยกัน`,
+    false, 400
+  );
+  removeTyping(typQ);
+  addQuickReply(N.qc.slice(0,3), N.qc, `ตอบ ${N.prd}`, qcReply, 'qc');
+}
+
+// ── QA ปิด meeting ──
+async function handleQAClosing(qaText, N) {
+  await sleep(800);
+  const typQA = addTyping('qa', N.qa.slice(0,3));
+  await sleep(1000);
+  removeTyping(typQA);
+  const decisionLine = qaText.split('\n')
+    .find(l => /APPROVE|HOLD|CONDITIONAL/.test(l.toUpperCase())) || '';
+  if (decisionLine) {
+    addQuickReply(N.qa.slice(0,3), N.qa, '🏁 Decision', decisionLine.trim(), 'qa');
+  }
+}
+
+// ════════════════════════════════════════════
+// GET NAMES FROM INPUT
+// ════════════════════════════════════════════
+function getNames() {
+  return {
+    pe:  document.getElementById('name-pe').value.trim()  || 'PE',
+    qc:  document.getElementById('name-qc').value.trim()  || 'QC',
+    prd: document.getElementById('name-prd').value.trim() || 'Production',
+    qa:  document.getElementById('name-qa').value.trim()  || 'QA Manager',
+  };
+}
+
+// ── เรียกชื่อแบบเพื่อน เช่น "บอลว่าไง", "พี่สมชายครับ" ──
+function callName(name) {
+  if (!name || name === 'PE' || name === 'QC' || name === 'Production' || name === 'QA Manager') return name;
+  // ถ้ามี "พี่" นำหน้า → "พี่XX" ไม่ต้องเติม
+  if (name.startsWith('พี่') || name.startsWith('น้อง')) return name;
+  return name;
+}
+
+
+async function callClaude(systemPrompt, userText, includeImage = false, maxTokens = 1500) {
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) throw new Error('กรุณาใส่ OpenAI API Key ก่อน');
+
+  const userContent = (includeImage && imageBase64)
+    ? [
+        { type: 'image_url', image_url: { url: `data:${imageMediaType};base64,${imageBase64}`, detail: 'high' }},
+        { type: 'text', text: userText }
+      ]
+    : userText;
+
+  const res = await fetch('https://api.openai.com/v1/chat/completions', {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'Authorization': 'Bearer ' + apiKey
+    },
+    body: JSON.stringify({
+      model: 'gpt-4o',
+      max_tokens: maxTokens,
+      messages: [
+        { role: 'system', content: systemPrompt },
+        { role: 'user',   content: userContent }
+      ]
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.json();
+    throw new Error(err.error?.message || 'OpenAI API Error');
+  }
+  const data = await res.json();
+  return data.choices[0].message.content;
+}
+
+// ════════════════════════════════════════════
+// PARSE SPEC TABLE FROM AI RESPONSE
+// ════════════════════════════════════════════
+function parseSpecFromJSON(text) {
+  try {
+    const clean = text.replace(/```json|```/g, '').trim();
+    const start = clean.indexOf('[');
+    const end   = clean.lastIndexOf(']') + 1;
+    if (start < 0) return [];
+    return JSON.parse(clean.slice(start, end));
+  } catch { return []; }
+}
+
+function renderSpecTable(rows) {
+  const tbody = document.getElementById('specBody');
+  if (!rows || rows.length === 0) return;
+  specData = rows;
+  let cc=0, sc=0;
+  tbody.innerHTML = rows.map((r, i) => {
+    const cls = r.class === 'CC' ? 'tag-cc' : r.class === 'SC' ? 'tag-sc' : 'tag-gen';
+    const label = r.class || 'GEN';
+    if (r.class === 'CC') cc++;
+    else if (r.class === 'SC') sc++;
+    const risk = r.risk === 'HIGH' ? '<span style="color:#ef4444">🔴 HIGH</span>'
+                : r.risk === 'MED' ? '<span style="color:#f59e0b">🟡 MED</span>'
+                : '<span style="color:#10b981">🟢 LOW</span>';
+    const cons = r.consensus === 'APPROVED'
+      ? '<span style="color:#10b981">✅ APPROVED</span>'
+      : r.consensus === 'DEBATE'
+      ? '<span style="color:#f59e0b">⚡ DEBATE</span>'
+      : '<span style="color:#94a3b8">—</span>';
+    return `<tr>
+      <td class="row-num">${i+1}</td>
+      <td>${r.description || ''}</td>
+      <td style="font-family:'Share Tech Mono',monospace;font-size:11px">${r.specification || ''}</td>
+      <td><span class="${cls}">${label}</span></td>
+      <td>${r.inspection || '—'}</td>
+      <td>${risk}</td>
+      <td>${cons}</td>
+    </tr>`;
+  }).join('');
+  document.getElementById('totalRows').textContent = rows.length;
+  document.getElementById('ccCount').textContent = cc;
+  document.getElementById('scCount').textContent = sc;
+}
+
+// ════════════════════════════════════════════
+// MAIN ANALYSIS FLOW
+// ════════════════════════════════════════════
+async function startAnalysis() {
+  if (isRunning) return;
+  const apiKey = document.getElementById('apiKey').value.trim();
+  if (!apiKey) { alert('กรุณาใส่ Anthropic API Key ก่อน'); return; }
+  if (!imageBase64) { alert('กรุณาอัปโหลด Customer Drawing ก่อน'); return; }
+
+  isRunning = true;
+  document.getElementById('runBtn').disabled = true;
+  document.getElementById('runBtn').textContent = '⏳ ANALYZING...';
+  document.getElementById('progressWrap').style.display = 'block';
+  document.getElementById('statusDot').style.background = 'var(--warn)';
+  document.getElementById('statusLabel').textContent = 'RUNNING';
+
+  let peAnalysis = '', qcAnalysis = '', prodAnalysis = '', qaReview = '';
+  const N = getNames(); // { pe, qc, prd, qa }
+
+  try {
+
+    // ─── PHASE 1: Product Engineer ───
+    setStatus('pe', 'running');
+    setProgress(5, `${N.pe} กำลังอ่าน Drawing...`);
+    const typingPE = addTyping('pe', N.pe.slice(0,3));
+
+    peAnalysis = await callClaude(
+      `คุณคือ ${N.pe} ทำงานตำแหน่ง Product Engineer อาวุโส ประสบการณ์ด้าน Automotive Parts มากกว่า 15 ปี
+เชี่ยวชาญ GD&T, Tolerancing, Material Specification, และ APQP
+ชื่อเพื่อนร่วมทีม: QC Engineer ชื่อ "${N.qc}", Production Engineer ชื่อ "${N.prd}", QA Manager ชื่อ "${N.qa}"
+**พูดภาษาโรงงานจริงๆ แบบเพื่อน engineer คุยกัน** เช่น "โอเค เดี๋ยว${N.qc}ดูต่อนะ", "อันนี้ต้องระวังหน่อย"
+ใช้ภาษาไทยเป็นหลัก Technical terms ใช้ภาษาอังกฤษได้
+ใช้ [CC] สำหรับ Critical Characteristic, [SC] สำหรับ Significant Characteristic
+ใช้ [RISK] เพื่อแจ้งความเสี่ยง
+เริ่มต้นด้วยการพูดแบบสบายๆ แล้วค่อยลงรายละเอียด`,
+      `วิเคราะห์ Engineering Drawing นี้อย่างละเอียดและครบถ้วน **ห้ามละเว้น dimension หรือ spec ใดๆ**:
+
+1. **Part Overview**: Part Name, Part Number, Revision, Application, Drawing No.
+2. **Material**: วัสดุ, Grade, Standard, Thickness, Yield Strength
+3. **ALL Dimensions — ระบุทุกตัวเลขที่เห็นใน drawing**:
+   - Linear dimensions ทุกค่า (length, width, height)
+   - Hole diameters ทุกรู (Ø value + tolerance)
+   - Radii และ chamfers ทุกจุด
+   - Angles ทุกค่า
+   - Section dimensions (Section A-A, B-B ฯลฯ)
+4. **GD&T — ระบุทุก symbol**:
+   - Flatness, Parallelism, Perpendicularity, Position ทุกค่า
+   - Datum references (A, B, C)
+5. **Key Characteristics Table**: ระบุทุก row ใน table (CC และ SC)
+6. **Surface Finish**: Ra value ทุกจุดที่กำหนด
+7. **Coating/Plating**: ประเภท, ความหนา, สี
+8. **Special Characteristics**: ทุกข้อจาก drawing notes
+9. **General Tolerance Table**: ทุก range
+10. **Notes ทุกข้อ**: จาก drawing notes section
+
+ปิดท้ายด้วยการส่งงานต่อให้ ${N.qc} แบบพูดคุยเพื่อน เช่น "${N.qc} ช่วยดูต่อได้เลยนะครับ"
+**สำคัญ: ระบุให้ครบทุก feature ห้าม summarize หรือตัดออก**`,
+      true, 2500
+    );
+
+    removeTyping(typingPE);
+    await typewriterMsg(N.pe.slice(0,3), N.pe, 'Product Engineer', peAnalysis, 'pe');
+    setStatus('pe', 'done');
+    setProgress(25, `${N.qc} กำลัง Review...`);
+    await sleep(500);
+
+    // ─── PHASE 2: QC Engineer ───
+    setStatus('qc', 'running');
+    const typingQC = addTyping('qc', N.qc.slice(0,3));
+
+    qcAnalysis = await callClaude(
+      `คุณคือ ${N.qc} ทำงานตำแหน่ง QC Engineer เชี่ยวชาญ Measurement System Analysis, Inspection Planning
+มีประสบการณ์ IATF 16949, MSA, SPC
+ชื่อเพื่อนร่วมทีม: Product Engineer ชื่อ "${N.pe}", Production Engineer ชื่อ "${N.prd}", QA Manager ชื่อ "${N.qa}"
+**พูดภาษาโรงงานจริงๆ แบบเพื่อนคุยกัน** เช่น "${N.pe}ว่าไงครับ", "อันนี้ผมเป็นห่วงนะ", "เดี๋ยวต้องถาม${N.pe}ก่อน"
+ใช้ภาษาไทยเป็นหลัก
+ใช้ [CC], [SC], [OK], [RISK] ตามความเหมาะสม
+ถ้าสงสัยหรือไม่เห็นด้วย ให้ [DEBATE] แล้วถาม ${N.pe} ตรงๆ ด้วยชื่อเลย`,
+      `${N.pe} (Product Engineer) วิเคราะห์ Drawing มาแล้วว่า:
+${peAnalysis}
+
+${N.qc} ในฐานะ QC Engineer:
+1. ตรวจ CTQ Items — ยืนยันหรือโต้แย้ง
+2. ระบุ Inspection Method แต่ละ feature
+3. แจ้ง Measurement Risk (tolerance แคบเกินไปไหม?)
+4. MSA Requirements
+5. ถ้าสงสัย classify ของ ${N.pe} ให้ [DEBATE] แล้วถามตรงๆ ด้วยชื่อ
+6. ปิดท้ายส่งต่อ ${N.prd} แบบพูดคุย`,
+      false, 1500
+    );
+
+    removeTyping(typingQC);
+    await typewriterMsg(N.qc.slice(0,3), N.qc, 'QC Engineer', qcAnalysis, 'qc');
+    setStatus('qc', 'done');
+
+    // ── QC อาจถาม PE กลับ ──
+    await handleQCDebate(qcAnalysis, peAnalysis, N);
+
+    setProgress(50, `${N.prd} กำลัง Review...`);
+    await sleep(500);
+
+    // ─── PHASE 3: Production Engineer ───
+    setStatus('prd', 'running');
+    const typingPRD = addTyping('prd', N.prd.slice(0,3));
+
+    prodAnalysis = await callClaude(
+      `คุณคือ ${N.prd} ทำงานตำแหน่ง Production Engineer เชี่ยวชาญ Manufacturing Process, DFM
+มีประสบการณ์ Stamping, Welding, CNC, Casting, Rubber/Plastic Molding
+ชื่อเพื่อนร่วมทีม: Product Engineer ชื่อ "${N.pe}", QC Engineer ชื่อ "${N.qc}", QA Manager ชื่อ "${N.qa}"
+**พูดภาษาโรงงานตรงๆ แบบเพื่อน** เช่น "เฮ้ ${N.qc} tolerance นี้มันแคบไปนะ", "จริงๆ ผมว่า...", "อันนี้ทำยากแน่ๆ เลย"
+ใช้ [RISK] สำหรับ Manufacturing Risk
+ถ้าไม่เห็นด้วยให้ [DEBATE] แล้วถาม ${N.pe} หรือ ${N.qc} ตรงๆ`,
+      `${N.pe} วิเคราะห์: ${peAnalysis.slice(0,600)}
+${N.qc} Review: ${qcAnalysis.slice(0,400)}
+
+${N.prd} ในฐานะ Production Engineer:
+1. Manufacturability Assessment — ทำได้จริงไหม?
+2. Recommended Process Flow
+3. Critical Process Parameters
+4. Manufacturing Risks (Springback, Warpage ฯลฯ)
+5. Poka Yoke Ideas
+6. ถ้า tolerance ทำไม่ได้จริง ให้ [DEBATE] ถาม ${N.qc} หรือ ${N.pe} ด้วยชื่อ
+7. Cycle Time Estimate
+8. ปิดท้ายส่งต่อ ${N.qa} แบบพูดคุย`,
+      false, 1500
+    );
+
+    removeTyping(typingPRD);
+    await typewriterMsg(N.prd.slice(0,3), N.prd, 'Production Engineer', prodAnalysis, 'prd');
+    setStatus('prd', 'done');
+
+    // ── PROD อาจถาม QC/PE กลับ ──
+    await handleProdDebate(prodAnalysis, peAnalysis, qcAnalysis, N);
+
+    setProgress(72, `${N.qa} กำลัง Final Review...`);
+    await sleep(500);
+
+    // ─── PHASE 4: QA Manager Final Review ───
+    setStatus('qa', 'running');
+    const typingQA = addTyping('qa', N.qa.slice(0,3));
+
+    qaReview = await callClaude(
+      `คุณคือ ${N.qa} ทำงานตำแหน่ง QA Manager ระดับ Senior รับผิดชอบ APQP และ PPAP
+มีประสบการณ์ IATF 16949 Auditor
+ชื่อทีม: PE="${N.pe}", QC="${N.qc}", Production="${N.prd}"
+**พูดแบบหัวหน้าที่ทีมคุ้นเคย** เช่น "โอเค ฟัง${N.pe}กับ${N.qc}มาแล้ว ผมสรุปแบบนี้นะ", "เสร็จแล้วค๊าบบบ"
+ถ้ายังมี gap ให้บอกตรงๆ`,
+      `ทีมคุยกันมาแล้ว:
+${N.pe}: ${peAnalysis.slice(0,400)}
+${N.qc}: ${qcAnalysis.slice(0,400)}
+${N.prd}: ${prodAnalysis.slice(0,400)}
+
+${N.qa} สรุป:
+1. Overall Risk Level (HIGH/MED/LOW) พร้อมเหตุผล
+2. Top 3 Concerns
+3. Customer Requirements ที่ทีมอาจพลาด
+4. PPAP Level ที่แนะนำ
+5. Release Decision: APPROVE / CONDITIONAL APPROVE / HOLD
+6. Action Items แต่ละคน ระบุชื่อด้วย`,
+      false, 1500
+    );
+
+    removeTyping(typingQA);
+    await typewriterMsg(N.qa.slice(0,3), N.qa, 'QA Manager', qaReview, 'qa');
+    setStatus('qa', 'done');
+    await handleQAClosing(qaReview, N);
+
+    setProgress(88, 'กำลังสร้าง Engineering Specification Table...');
+
+    // ─── PHASE 5: Generate Spec Table ───
+    setStatus('out', 'running');
+    const typingOUT = addTyping('pe', 'PE');
+
+    const specJSON = await callClaude(
+      `คุณคือระบบแปลง Engineering Drawing และ Analysis เป็น JSON สำหรับ Engineering Specification Table
+ตอบด้วย JSON array เท่านั้น ห้าม markdown ห้าม text อื่นใด ห้าม comment
+format แต่ละ item (ทุก field ต้องมีค่า ห้าม null หรือ undefined):
+{
+  "description": "ชื่อ Feature ภาษาไทย (English name)",
+  "specification": "ค่าตัวเลข + หน่วย + tolerance เช่น 180 ±0.20 mm",
+  "class": "CC" หรือ "SC" หรือ "" (ว่างสำหรับ General),
+  "inspection": "วิธีวัด เช่น CMM, Vernier Caliper, Micrometer, Surface Roughness Tester",
+  "risk": "HIGH" หรือ "MED" หรือ "LOW",
+  "consensus": "APPROVED" หรือ "DEBATE"
+}`,
+      `นี่คือ Engineering Drawing — อ่านทุก dimension, tolerance, GD&T, spec จาก drawing โดยตรง
+
+ข้อมูลเพิ่มเติมจากทีม APQP:
+PE Analysis: ${peAnalysis}
+QC Review: ${qcAnalysis.slice(0,600)}
+PROD Review: ${prodAnalysis.slice(0,400)}
+QA Review: ${qaReview.slice(0,300)}
+
+**คำสั่งสำคัญ — ต้องปฏิบัติทุกข้อ:**
+1. อ่าน dimension จาก drawing โดยตรง ห้ามอ้างอิงแค่จาก PE analysis
+2. สร้าง row สำหรับ **ทุก feature** ที่เห็นใน drawing รวมถึง:
+   - ทุก linear dimension (length, width, height, depth)
+   - ทุก hole/bore diameter (ทุก Ø)
+   - ทุก GD&T callout (flatness, parallelism, position, perpendicularity)
+   - ทุก radius และ chamfer
+   - ทุก angle
+   - Material specification
+   - Yield Strength
+   - Surface finish (Ra)
+   - Coating/Plating (type, thickness)
+   - General tolerance ranges ทุก range
+   - Special characteristics ทุกข้อ
+   - Drawing notes ทุกข้อที่เป็น requirement
+   - Key Characteristics table ทุก row
+3. ห้าม group หรือ combine หลาย feature เป็น row เดียว
+4. ห้ามละเว้น feature ใดๆ แม้จะซ้ำกับ row อื่น
+5. ตอบเป็น JSON array เท่านั้น ไม่มีข้อความอื่น`,
+      true,
+      4000
+    );
+
+    removeTyping(typingOUT);
+    const rows = parseSpecFromJSON(specJSON);
+    renderSpecTable(rows);
+    setStatus('out', 'done');
+    setProgress(100, 'เสร็จสิ้น ✅');
+
+    addSystemMsg(`✅ <strong>Analysis Complete!</strong> สร้าง Engineering Specification ได้ ${rows.length} รายการ | CC: ${rows.filter(r=>r.class==='CC').length} | SC: ${rows.filter(r=>r.class==='SC').length}`);
+
+    document.getElementById('statusDot').style.background = 'var(--accent3)';
+    document.getElementById('statusLabel').textContent = 'COMPLETE';
+
+  } catch(err) {
+    addSystemMsg(`❌ <strong>Error:</strong> ${err.message}`);
+    document.getElementById('statusDot').style.background = 'var(--danger)';
+    document.getElementById('statusLabel').textContent = 'ERROR';
+    console.error(err);
+  }
+
+  isRunning = false;
+  document.getElementById('runBtn').disabled = false;
+  document.getElementById('runBtn').textContent = '▶ START APQP ANALYSIS';
+}
+
+// ════════════════════════════════════════════
+// EXPORT
+// ════════════════════════════════════════════
+function exportCSV() {
+  if (!specData.length) { alert('ยังไม่มีข้อมูล'); return; }
+  const header = 'No.,Description,Specification,Class,Inspection Method,Risk,Consensus\n';
+  const rows = specData.map((r,i) =>
+    `${i+1},"${r.description}","${r.specification}",${r.class||'GEN'},"${r.inspection||''}",${r.risk||''},${r.consensus||''}`
+  ).join('\n');
+  const blob = new Blob(['\uFEFF'+header+rows], {type:'text/csv;charset=utf-8'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `EngSpec_${new Date().toISOString().slice(0,10)}.csv`;
+  a.click();
+}
+
+function exportJSON() {
+  if (!specData.length) { alert('ยังไม่มีข้อมูล'); return; }
+  const blob = new Blob([JSON.stringify(specData, null, 2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `EngSpec_${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+}
+</script>
+</body>
+</html>
